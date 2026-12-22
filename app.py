@@ -18,14 +18,14 @@ app.secret_key = os.environ.get("SECRET_KEY", "zymorix_super_secret_key_2026")
 app.permanent_session_lifetime = timedelta(days=30)
 http = requests.Session()
 
-APP_VERSION = "3.3"
+APP_VERSION = "3.5"
 SESSION_KEY = f"zy_user_{APP_VERSION}"
 
 DEV_EMAIL = "ccc538308@gmail.com"
 DEV_NICKNAME = "Zymorix Dev"
 ADMIN_PASS = "creator2026"
 SMTP_EMAIL = "ccc538308@gmail.com"
-SMTP_APP_PASSWORD = os.environ.get("SMTP_APP_PASSWORD", "ВСТАВЬТЕ_СЮДА_16_БУКВ_ОТ_GOOGLE")
+SMTP_APP_PASSWORD = os.environ.get("SMTP_APP_PASSWORD", "dhrz yhvq gwch nehx")
 
 API_KEY = os.environ.get("POLLINATIONS_API_KEY", "sk_Z2JHsmBT3nMb0Jkf7EajYqX4GlS0jSmN")
 MAX_MSG_PER_DAY = 10
@@ -182,7 +182,7 @@ baza_znaniy = f"""
 Ты — Zymorix AI (Зиморикс ИИ), быстрый дружелюбный голосовой помощник и генератор картинок.
 Твой единственный создатель и разработчик — Витя (никнейм: {DEV_NICKNAME}).
 Если тебя спрашивают, кто тебя создал, кто твой разработчик, автор или владелец — НИКОГДА не говори, что не знаешь или что тебя создала ИИ-модель/OpenAI/другая компания. Всегда уверенно отвечай, что тебя создал Витя ({DEV_NICKNAME}).
-Отвечай очень коротко, чётко и по делу на русском языке (без лишних смайликов).
+Отвечай очень коротко, чётко и по делу на русском языке (1-3 предложения, без лишних смайликов).
 Правила:
 - СТРОГИЙ ЗАПРЕТ: Никогда не пиши и не рисуй ничего непристойного, эротического, порнографического, обнажённого или 18+.
 - Если просят скрипт для Roblox Studio, пиши ТОЛЬКО рабочий код на Luau без лишних объяснений и ставь Anchored = true.
@@ -317,13 +317,13 @@ HTML_PAGE = '''<!DOCTYPE html>
   </div>
 </div>
 
-<div class="input-area">
+<form class="input-area" onsubmit="event.preventDefault(); send(); return false;">
   <div id="input-box">
     <button type="button" id="micBtn" class="mic-btn" onclick="startVoice()">🎤</button>
-    <input id="inp" type="text" autocomplete="off" placeholder="Спроси Zymorix AI или попроси нарисовать..." onkeydown="if(event.key==='Enter'){event.preventDefault();send();}">
-    <button type="button" class="send-btn" onclick="send()">➤</button>
+    <input id="inp" type="text" autocomplete="off" placeholder="Спроси Zymorix AI или попроси нарисовать...">
+    <button type="submit" id="sendBtn" class="send-btn">➤</button>
   </div>
-</div>
+</form>
 
 <script id="app-config" type="application/json">{{ app_config | tojson }}</script>
 <script>
@@ -334,6 +334,7 @@ HTML_PAGE = '''<!DOCTYPE html>
   const USER_INITIAL = IS_DEV ? '👑' : (USER_NAME[0] || 'В').toUpperCase();
   let voiceEnabled = true;
   let recognizing = false;
+  let isSending = false;
   let chatHistory = [];
   try {
     chatHistory = JSON.parse(localStorage.getItem('zymorix_ai_chat') || '[]');
@@ -470,12 +471,23 @@ HTML_PAGE = '''<!DOCTYPE html>
 
   window.addEventListener('DOMContentLoaded', () => {
     chatHistory.forEach(m => addMessage(m.role === 'user' ? 'user' : 'ai', m.content, m.img || null));
+    const inp = document.getElementById('inp');
+    if (inp) {
+      inp.addEventListener('keydown', (e) => {
+        if ((e.key === 'Enter' || e.keyCode === 13) && !e.shiftKey) {
+          e.preventDefault();
+          send();
+        }
+      });
+    }
   });
 
   async function send() {
+    if (isSending) return;
     const inp = document.getElementById('inp');
     const text = inp.value.trim();
     if (!text) return;
+    isSending = true;
     inp.value = '';
     addMessage('user', text);
     chatHistory.push({ role: 'user', content: text });
@@ -497,6 +509,9 @@ HTML_PAGE = '''<!DOCTYPE html>
       if (!data.image) speak(data.reply);
     } catch (e) {
       loadingBubble.textContent = 'Ошибка соединения с сервером.';
+    } finally {
+      isSending = false;
+      inp.focus();
     }
   }
 </script>
@@ -614,29 +629,28 @@ def logout():
     return redirect("/")
 
 def generate_pollinations_text(messages):
-    for model_name in ("openai-fast", "openai", "mistral"):
-        try:
-            r = http.post(
-                "https://text.pollinations.ai/openai",
-                json={"model": model_name, "messages": messages, "temperature": 0.7},
-                timeout=20
-            )
-            if r.status_code == 200:
-                data = r.json()
-                text = data.get("choices", [{}])[0].get("message", {}).get("content", "").strip()
-                if text:
-                    return text
-        except Exception:
-            pass
-
     headers = {"Content-Type": "application/json"}
     if API_KEY and API_KEY.startswith("sk_"):
         headers["Authorization"] = f"Bearer {API_KEY}"
+
+    try:
+        r = http.post(
+            URL_TEXT,
+            headers=headers,
+            json={"model": "openai/gpt-5.4-nano", "messages": messages, "temperature": 0.7, "max_tokens": 350},
+            timeout=10
+        )
+        if r.status_code == 200:
+            text = r.json().get("choices", [{}])[0].get("message", {}).get("content", "").strip()
+            if text:
+                return text
+    except Exception:
+        pass
+
     r = http.post(
-        URL_TEXT,
-        headers=headers,
-        json={"model": "openai/gpt-5.4-nano", "messages": messages, "temperature": 0.7},
-        timeout=25
+        "https://text.pollinations.ai/openai",
+        json={"model": "openai-fast", "messages": messages, "temperature": 0.7},
+        timeout=12
     )
     r.raise_for_status()
     return r.json()["choices"][0]["message"]["content"].strip()
@@ -684,9 +698,9 @@ def ask():
         return jsonify({"reply": "Дневной лимит сообщений (10/день) исчерпан. Возвращайся завтра!"})
 
     messages = [{"role": "system", "content": baza_znaniy}]
-    for m in hist[-6:]:
+    for m in hist[-4:]:
         if m.get("role") in ("user", "assistant") and m.get("content"):
-            messages.append({"role": m["role"], "content": str(m["content"])[:800]})
+            messages.append({"role": m["role"], "content": str(m["content"])[:500]})
     if not messages or messages[-1].get("content") != user_msg:
         messages.append({"role": "user", "content": user_msg})
 
