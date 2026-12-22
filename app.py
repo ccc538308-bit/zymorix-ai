@@ -18,13 +18,13 @@ app.secret_key = os.environ.get("SECRET_KEY", "zymorix_super_secret_key_2026")
 app.permanent_session_lifetime = timedelta(days=30)
 http = requests.Session()
 
-APP_VERSION = "2.7"
+APP_VERSION = "2.9"
 SESSION_KEY = f"zy_user_{APP_VERSION}"
 
 DEV_EMAIL = "ccc538308@gmail.com"
 ADMIN_PASS = "creator2026"
 SMTP_EMAIL = "ccc538308@gmail.com"
-SMTP_APP_PASSWORD = os.environ.get("SMTP_APP_PASSWORD", "ВСТАВЬТЕ_СЮДА_16_БУКВ_ОТ_GOOGLE")
+SMTP_APP_PASSWORD = os.environ.get("SMTP_APP_PASSWORD", "")
 
 API_KEY = os.environ.get("POLLINATIONS_API_KEY", "sk_Z2JHsmBT3nMb0Jkf7EajYqX4GlS0jSmN")
 MAX_MSG_PER_DAY = 10
@@ -100,8 +100,11 @@ def load_json(path, default):
     return default
 
 def save_json(path, data):
-    with open(path, "w", encoding="utf-8") as f:
-        json.dump(data, f, ensure_ascii=False, indent=2)
+    try:
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump(data, f, ensure_ascii=False, indent=2)
+    except Exception:
+        pass
 
 def load_users():
     return load_json(USERS_FILE, {})
@@ -239,8 +242,8 @@ HTML_PAGE = '''<!DOCTYPE html>
     <div class="brand-title">Zymorix <span>AI</span> <div class="online-dot"></div></div>
   </div>
   <div class="header-btns">
-    <button id="voiceToggle" class="icon-btn active" onclick="toggleVoice()">🔊 Голос</button>
-    <button class="icon-btn" onclick="clearMem()">🗑️ Очистить</button>
+    <button type="button" id="voiceToggle" class="icon-btn active" onclick="toggleVoice()">🔊 Голос</button>
+    <button type="button" class="icon-btn" onclick="clearMem()">🗑️ Очистить</button>
     {% if user %}
       {% if is_dev %}
         <span class="dev-badge">👑 Разработчик</span>
@@ -249,7 +252,7 @@ HTML_PAGE = '''<!DOCTYPE html>
       <span class="user-pill">{{ user.email }}</span>
       <a href="/logout" class="icon-btn">Выйти</a>
     {% else %}
-      <button class="icon-btn" onclick="openAuth('login')">🔐 Войти</button>
+      <button type="button" class="icon-btn" onclick="openAuth('login')">🔐 Войти</button>
     {% endif %}
   </div>
 </header>
@@ -299,9 +302,9 @@ HTML_PAGE = '''<!DOCTYPE html>
 
 <div class="input-area">
   <div id="input-box">
-    <button id="micBtn" class="mic-btn" onclick="startVoice()">🎤</button>
-    <input id="inp" type="text" placeholder="Спроси Zymorix AI или попроси нарисовать..." onkeypress="if(event.key==='Enter') send()">
-    <button class="send-btn" onclick="send()">➤</button>
+    <button type="button" id="micBtn" class="mic-btn" onclick="startVoice()">🎤</button>
+    <input id="inp" type="text" autocomplete="off" placeholder="Спроси Zymorix AI или попроси нарисовать..." onkeydown="if(event.key==='Enter'){event.preventDefault();send();}">
+    <button type="button" class="send-btn" onclick="send()">➤</button>
   </div>
 </div>
 
@@ -312,7 +315,12 @@ HTML_PAGE = '''<!DOCTYPE html>
   const USER_INITIAL = IS_DEV ? '👑' : (USER_NAME[0] || 'В').toUpperCase();
   let voiceEnabled = true;
   let recognizing = false;
-  let history = JSON.parse(localStorage.getItem('zymorix_ai_chat') || '[]');
+  let chatHistory = [];
+  try {
+    chatHistory = JSON.parse(localStorage.getItem('zymorix_ai_chat') || '[]');
+  } catch (e) {
+    chatHistory = [];
+  }
 
   setInterval(async () => {
     try {
@@ -343,7 +351,7 @@ HTML_PAGE = '''<!DOCTYPE html>
     const btn = document.getElementById('voiceToggle');
     btn.textContent = voiceEnabled ? '🔊 Голос' : '🔇 Без звука';
     btn.classList.toggle('active', voiceEnabled);
-    if (!voiceEnabled) window.speechSynthesis.cancel();
+    if (!voiceEnabled && 'speechSynthesis' in window) window.speechSynthesis.cancel();
   }
   function speak(text) {
     if (!voiceEnabled || !('speechSynthesis' in window)) return;
@@ -380,7 +388,11 @@ HTML_PAGE = '''<!DOCTYPE html>
       avatar.textContent = USER_INITIAL;
     } else {
       avatar.className = 'avatar ai-avatar';
-      avatar.innerHTML = '<img src="/logo.png" alt="Z" onerror="this.remove(); this.parentNode.textContent=\'Z\';">';
+      const logoImg = document.createElement('img');
+      logoImg.src = '/logo.png';
+      logoImg.alt = 'Z';
+      logoImg.onerror = function() { this.remove(); avatar.textContent = 'Z'; };
+      avatar.appendChild(logoImg);
     }
 
     const content = document.createElement('div');
@@ -417,14 +429,14 @@ HTML_PAGE = '''<!DOCTYPE html>
   }
 
   function clearMem() {
-    history = [];
+    chatHistory = [];
     localStorage.removeItem('zymorix_ai_chat');
     document.getElementById('chat').innerHTML = '';
     addMessage('ai', 'Память диалога очищена!');
   }
 
   window.addEventListener('DOMContentLoaded', () => {
-    history.forEach(m => addMessage(m.role === 'user' ? 'user' : 'ai', m.content, m.img || null));
+    chatHistory.forEach(m => addMessage(m.role === 'user' ? 'user' : 'ai', m.content, m.img || null));
   });
 
   async function send() {
@@ -433,22 +445,22 @@ HTML_PAGE = '''<!DOCTYPE html>
     if (!text) return;
     inp.value = '';
     addMessage('user', text);
-    history.push({ role: 'user', content: text });
-    if (history.length > 20) history = history.slice(-20);
-    localStorage.setItem('zymorix_ai_chat', JSON.stringify(history));
+    chatHistory.push({ role: 'user', content: text });
+    if (chatHistory.length > 20) chatHistory = chatHistory.slice(-20);
+    localStorage.setItem('zymorix_ai_chat', JSON.stringify(chatHistory));
 
     const loadingBubble = addMessage('ai', 'Думаю...');
     try {
       const res = await fetch('/ask', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ message: text, history: history.slice(-8) })
+        body: JSON.stringify({ message: text, history: chatHistory.slice(-8) })
       });
       const data = await res.json();
       loadingBubble.parentElement.parentElement.remove();
       addMessage('ai', data.reply, data.image || null);
-      history.push({ role: 'assistant', content: data.reply, img: data.image || null });
-      localStorage.setItem('zymorix_ai_chat', JSON.stringify(history));
+      chatHistory.push({ role: 'assistant', content: data.reply, img: data.image || null });
+      localStorage.setItem('zymorix_ai_chat', JSON.stringify(chatHistory));
       if (!data.image) speak(data.reply);
     } catch (e) {
       loadingBubble.textContent = 'Ошибка соединения с сервером.';
@@ -574,33 +586,42 @@ def logout():
     return redirect("/")
 
 def generate_pollinations_text(messages):
+    for model_name in ("openai-fast", "openai", "mistral"):
+        try:
+            r = http.post(
+                "https://text.pollinations.ai/openai",
+                json={"model": model_name, "messages": messages, "temperature": 0.7},
+                timeout=20
+            )
+            if r.status_code == 200:
+                data = r.json()
+                text = data.get("choices", [{}])[0].get("message", {}).get("content", "").strip()
+                if text:
+                    return text
+        except Exception:
+            pass
+
     headers = {"Content-Type": "application/json"}
     if API_KEY and API_KEY.startswith("sk_"):
         headers["Authorization"] = f"Bearer {API_KEY}"
-
-    payload = {
-        "model": "openai-fast",
-        "messages": messages,
-        "temperature": 0.7
-    }
-    r = http.post(URL_TEXT, headers=headers, json=payload, timeout=25)
-    if r.status_code in (401, 402, 403):
-        r = http.post("https://text.pollinations.ai/openai", json=payload, timeout=25)
+    r = http.post(
+        URL_TEXT,
+        headers=headers,
+        json={"model": "openai/gpt-5.4-nano", "messages": messages, "temperature": 0.7},
+        timeout=25
+    )
     r.raise_for_status()
-    data = r.json()
-    return data["choices"][0]["message"]["content"].strip()
+    return r.json()["choices"][0]["message"]["content"].strip()
 
 def generate_pollinations_image(prompt):
     encoded = urllib.parse.quote(prompt)
     seed = random.randint(1, 999999)
-    headers = {}
-    if API_KEY and API_KEY.startswith("sk_"):
-        headers["Authorization"] = f"Bearer {API_KEY}"
-    url = f"{URL_IMG_BASE}{encoded}?model=flux&width=768&height=768&seed={seed}&nologo=true"
-    r = http.get(url, headers=headers, timeout=35)
-    if r.status_code in (401, 402, 403):
-        fallback_url = f"https://image.pollinations.ai/prompt/{encoded}?model=flux&width=768&height=768&seed={seed}&nologo=true"
-        r = http.get(fallback_url, timeout=35)
+    fallback_url = f"https://image.pollinations.ai/prompt/{encoded}?model=flux&width=768&height=768&seed={seed}&nologo=true"
+    r = http.get(fallback_url, timeout=35)
+    if r.status_code != 200 and API_KEY and API_KEY.startswith("sk_"):
+        headers = {"Authorization": f"Bearer {API_KEY}"}
+        url = f"{URL_IMG_BASE}{encoded}?model=flux&width=768&height=768&seed={seed}&nologo=true"
+        r = http.get(url, headers=headers, timeout=35)
     r.raise_for_status()
     b64 = base64.b64encode(r.content).decode("utf-8")
     return f"data:image/jpeg;base64,{b64}"
