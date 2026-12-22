@@ -4,19 +4,13 @@ import urllib.parse
 import base64
 import json
 import os
-import threading
-import socket
-import select
 from datetime import date
 
 app = Flask(__name__)
 
 API_KEY = "sk_Z2JHsmBT3nMb0Jkf7EajYqX4GlS0jSmN"
-
-# Секретный пароль для просмотра переписок (/admin?pass=creator2026)
 ADMIN_PASS = "creator2026"
 
-# Лимиты на одного человека в день:
 MAX_MSG_PER_DAY = 15
 MAX_IMG_PER_DAY = 3
 
@@ -77,8 +71,8 @@ baza_znaniy = """
 Правила:
 - СТРОГИЙ ЗАПРЕТ: Никогда не пиши и не рисуй ничего непристойного, эротического, порнографического, обнажённого или 18+. Если попросят нарисовать или обсудить что-то про секс, обнажённое тело или интимные части тела, вежливо откажись и НЕ используй команду DRAW:.
 - Если просят скрипт или постройку для Roblox Studio, пиши ТОЛЬКО рабочий код на языке Luau без лишних объяснений и ставь Anchored = true для деталей.
-- ВАЖНО: Если просят нарисовать, сгенерировать картинку, фото или арт (и запрос полностью безопасный), ответь ТОЛЬКО одной строкой в формате:
-DRAW: описание картинки на английском языке, safe for work, family friendly (без лишних слов!)
+- ВАЖНО: Если просят нарисовать, сгенерировать картинку, фото, арт или пишут «фото: ...» (и запрос полностью безопасный), ответь ТОЛЬКО одной строкой в формате:
+DRAW: detailed description of the image in English, high quality, safe for work, family friendly (без лишних слов и комментариев!)
 """
 
 URL_TEXT = "https://gen." + "pollinations.ai/v1/chat/completions"
@@ -107,6 +101,7 @@ HTML_PAGE = r"""
   .user { background: linear-gradient(135deg, #5b46f6, #3b82f6); align-self: flex-end; border-bottom-right-radius: 4px; }
   .ai { background: #11152c; align-self: flex-start; border-bottom-left-radius: 4px; border: 1px solid #262b4d; }
   .ai img { max-width: 100%; border-radius: 10px; margin-top: 8px; display: block; }
+  .dl-btn { display: inline-block; margin-top: 8px; padding: 6px 12px; background: #1e2342; color: #a5b4fc; border: 1px solid #323966; border-radius: 8px; text-decoration: none; font-size: 13px; }
   #input-box { display: flex; padding: 10px; background: #0f1226; border-top: 1px solid #262b4d; gap: 6px; }
   input { flex: 1; padding: 12px; border-radius: 12px; border: 1px solid #262b4d; background: #070812; color: white; font-size: 16px; outline: none; min-width: 0; }
   button.send-btn { padding: 12px 16px; border-radius: 12px; border: none; background: #5b46f6; color: white; font-weight: bold; font-size: 16px; cursor: pointer; }
@@ -213,7 +208,7 @@ HTML_PAGE = r"""
       const data = await res.json();
       load.remove();
       if (data.img) {
-        addMsg('Готово! Вот твоя картинка:<br><img src="' + data.img + '">', 'ai', true);
+        addMsg('Готово! Вот твоя картинка:<br><img src="' + data.img + '"><a class="dl-btn" href="' + data.img + '" download="zymorix_ai.jpg">💾 Скачать картинку</a>', 'ai', true);
         speak('Картинка готова!');
       } else {
         const reply = data.reply || 'Пустой ответ';
@@ -274,16 +269,9 @@ def home():
 @app.route('/logo.png')
 def logo():
     base_dir = os.path.dirname(os.path.abspath(__file__))
-    possible_paths = [
-        os.path.join(base_dir, LOGO_FILE),
-        os.path.join("/sdcard/Download", LOGO_FILE),
-        os.path.join("/storage/emulated/0/Download", LOGO_FILE),
-        os.path.join("/sdcard/Pictures", LOGO_FILE),
-        os.path.join("/storage/emulated/0/Pictures", LOGO_FILE),
-    ]
-    for path in possible_paths:
-        if os.path.exists(path):
-            return send_file(path, mimetype='image/png')
+    path = os.path.join(base_dir, LOGO_FILE)
+    if os.path.exists(path):
+        return send_file(path, mimetype='image/png')
     return "", 404
 
 @app.route('/admin')
@@ -319,10 +307,9 @@ def ask():
     if not check_limit(ip, "msg"):
         return jsonify({"reply": f"Ты исчерпал дневной лимит ({MAX_MSG_PER_DAY} сообщений). Возвращайся завтра!"})
 
+    # Если написали "фото: ...", превращаем в команду для ИИ-переводчика
     if vopros.lower().startswith("фото:"):
-        res = narisovat(vopros[5:].strip(), ip)
-        save_log(ip, vopros, res.get("reply", "[Картинка сгенерирована]"))
-        return jsonify(res)
+        vopros = "Нарисуй: " + vopros[5:].strip()
 
     messages = [{"role": "system", "content": baza_znaniy}]
     if isinstance(user_history, list):
@@ -358,67 +345,6 @@ def ask():
     except Exception:
         return jsonify({"reply": "ИИ думал слишком долго, попробуй ещё раз."})
 
-def start_tunnel():
-    try:
-        import paramiko
-    except ImportError:
-        print("!! УСТАНОВИ paramiko ЧЕРЕЗ Pip В PYDROID 3 !!")
-        return
-
-    def forward_channel(chan, local_port):
-        sock = socket.socket()
-        try:
-            sock.connect(("127.0.0.1", local_port))
-        except Exception:
-            chan.close()
-            return
-        while True:
-            r, _, _ = select.select([sock, chan], [], [])
-            if sock in r:
-                data = sock.recv(4096)
-                if not data:
-                    break
-                chan.send(data)
-            if chan in r:
-                data = chan.recv(4096)
-                if not data:
-                    break
-                sock.send(data)
-        chan.close()
-        sock.close()
-
-    try:
-        client = paramiko.SSHClient()
-        client.set_missing_host_key_policy(paramiko.AutoAddPolicy())
-        client.connect("a.pinggy.io", port=443, username="free", password="", look_for_keys=False, allow_agent=False)
-        transport = client.get_transport()
-        transport.request_port_forward("", 0)
-        chan = transport.open_session()
-        chan.exec_command("")
-
-        def read_banner():
-            buf = ""
-            while True:
-                if chan.recv_ready():
-                    chunk = chan.recv(1024).decode("utf-8", errors="ignore")
-                    buf += chunk
-                    for line in buf.splitlines():
-                        if "https://" in line and "pinggy" in line:
-                            print("=========================================")
-                            print("ССЫЛКА ДЛЯ TIKTOK:", line.strip())
-                            print("АДМИНКА:", line.strip().split()[-1] + "/admin?pass=" + ADMIN_PASS)
-                            print("=========================================")
-                            return
-
-        threading.Thread(target=read_banner, daemon=True).start()
-        while True:
-            ch = transport.accept(1000)
-            if ch:
-                threading.Thread(target=forward_channel, args=(ch, 5001), daemon=True).start()
-    except Exception as e:
-        print("Ошибка туннеля:", e)
-
 if __name__ == '__main__':
-    threading.Thread(target=start_tunnel, daemon=True).start()
-    print("ZYMORIX AI ЗАПУЩЕН! Порт: 5001")
-    app.run(port=5001, debug=False)
+    port = int(os.environ.get("PORT", 5000))
+    app.run(host="0.0.0.0", port=port, debug=False)
