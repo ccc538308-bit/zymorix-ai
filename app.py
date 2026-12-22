@@ -18,13 +18,14 @@ app.secret_key = os.environ.get("SECRET_KEY", "zymorix_super_secret_key_2026")
 app.permanent_session_lifetime = timedelta(days=30)
 http = requests.Session()
 
-APP_VERSION = "2.9"
+APP_VERSION = "3.3"
 SESSION_KEY = f"zy_user_{APP_VERSION}"
 
 DEV_EMAIL = "ccc538308@gmail.com"
+DEV_NICKNAME = "Zymorix Dev"
 ADMIN_PASS = "creator2026"
 SMTP_EMAIL = "ccc538308@gmail.com"
-SMTP_APP_PASSWORD = os.environ.get("SMTP_APP_PASSWORD", "")
+SMTP_APP_PASSWORD = os.environ.get("SMTP_APP_PASSWORD", "ВСТАВЬТЕ_СЮДА_16_БУКВ_ОТ_GOOGLE")
 
 API_KEY = os.environ.get("POLLINATIONS_API_KEY", "sk_Z2JHsmBT3nMb0Jkf7EajYqX4GlS0jSmN")
 MAX_MSG_PER_DAY = 10
@@ -74,7 +75,7 @@ def fast_math_eval(expr):
 def send_verification_email(to_email, code):
     app_pass = SMTP_APP_PASSWORD.replace(" ", "").strip()
     if not app_pass or "ВСТАВЬТЕ" in app_pass:
-        return False, "Не настроен SMTP_APP_PASSWORD в коде сервера!"
+        return False, "Не настроен SMTP_APP_PASSWORD в коде или на Render!"
     msg = MIMEMultipart("alternative")
     msg["Subject"] = f"Код подтверждения Zymorix AI: {code}"
     msg["From"] = f"Zymorix AI <{SMTP_EMAIL}>"
@@ -165,8 +166,22 @@ def save_log(user_label, user_text, ai_reply):
     logs.append({"ip": user_label, "q": user_text, "a": ai_reply})
     save_json(LOGS_FILE, logs[-200:])
 
-baza_znaniy = """
+def check_creator_question(text):
+    t = text.lower().strip()
+    triggers = [
+        "кто тебя создал", "кто твой создатель", "имя создателя",
+        "кто разработчик", "кто твой разработчик", "имя разработчика",
+        "кто автор", "кто тебя сделал", "кто тебя написал", "кто тебя придумал",
+        "кто владелец", "чей ты ии", "чья ты нейросеть"
+    ]
+    if any(tr in t for tr in triggers):
+        return f"Меня создал разработчик Витя ({DEV_NICKNAME})!"
+    return None
+
+baza_znaniy = f"""
 Ты — Zymorix AI (Зиморикс ИИ), быстрый дружелюбный голосовой помощник и генератор картинок.
+Твой единственный создатель и разработчик — Витя (никнейм: {DEV_NICKNAME}).
+Если тебя спрашивают, кто тебя создал, кто твой разработчик, автор или владелец — НИКОГДА не говори, что не знаешь или что тебя создала ИИ-модель/OpenAI/другая компания. Всегда уверенно отвечай, что тебя создал Витя ({DEV_NICKNAME}).
 Отвечай очень коротко, чётко и по делу на русском языке (без лишних смайликов).
 Правила:
 - СТРОГИЙ ЗАПРЕТ: Никогда не пиши и не рисуй ничего непристойного, эротического, порнографического, обнажённого или 18+.
@@ -246,10 +261,11 @@ HTML_PAGE = '''<!DOCTYPE html>
     <button type="button" class="icon-btn" onclick="clearMem()">🗑️ Очистить</button>
     {% if user %}
       {% if is_dev %}
-        <span class="dev-badge">👑 Разработчик</span>
+        <span class="dev-badge">👑 {{ dev_nickname }}</span>
         <a href="/admin" class="icon-btn">📋 Логи</a>
+      {% else %}
+        <span class="user-pill">{{ user.email }}</span>
       {% endif %}
-      <span class="user-pill">{{ user.email }}</span>
       <a href="/logout" class="icon-btn">Выйти</a>
     {% else %}
       <button type="button" class="icon-btn" onclick="openAuth('login')">🔐 Войти</button>
@@ -264,6 +280,7 @@ HTML_PAGE = '''<!DOCTYPE html>
       <button type="button" id="tabReg" class="tab-btn" onclick="switchTab('register')">Регистрация</button>
     </div>
     {% if auth_error %}<div class="err-box">{{ auth_error }}</div>{% endif %}
+    <div id="clientAuthErr" class="err-box" style="display:none;"></div>
     {% if pending_email %}
       <div class="info-box">Код отправлен на <b>{{ pending_email }}</b> (проверьте «Входящие» или «Спам»).</div>
       <form method="POST" action="/verify_code" style="display: flex; flex-direction: column; gap: 10px;">
@@ -277,10 +294,10 @@ HTML_PAGE = '''<!DOCTYPE html>
         <input type="password" name="password" placeholder="Пароль" required>
         <button type="submit" class="send-btn" style="width: 100%; border-radius: 12px; font-size: 15px;">Войти</button>
       </form>
-      <form id="formReg" method="POST" action="/register" style="display: none; flex-direction: column; gap: 10px;">
+      <form id="formReg" method="POST" action="/register" onsubmit="return checkRegForm()" style="display: none; flex-direction: column; gap: 10px;">
         <input type="email" name="email" placeholder="Ваша почта" required>
-        <input type="password" name="password" placeholder="Придумайте пароль (от 4 символов)" required>
-        <input type="password" name="confirm_password" placeholder="Подтвердите пароль" required>
+        <input type="password" id="regPass1" name="password" placeholder="Придумайте пароль (от 4 символов)" minlength="4" required>
+        <input type="password" id="regPass2" name="confirm_password" placeholder="Подтвердите пароль" minlength="4" required>
         <button type="submit" class="send-btn" style="width: 100%; border-radius: 12px; font-size: 15px;">Получить код на почту</button>
       </form>
     {% endif %}
@@ -294,7 +311,7 @@ HTML_PAGE = '''<!DOCTYPE html>
       <div class="avatar ai-avatar"><img src="/logo.png" alt="Z" onerror="this.remove(); this.parentNode.textContent='Z';"></div>
       <div class="msg-content">
         <div class="sender-name">Zymorix AI</div>
-        <div class="msg ai">{% if is_dev %}С возвращением, Создатель! Я узнал твою почту разработчика ({{ user.email }}) и это устройство. Лимиты сняты, готов к работе!{% else %}Привет! Я Zymorix AI. Нажми на микрофон, чтобы поговорить голосом, или напиши сообщение. (Лимит: 10 сообщений и 3 картинки в день).{% endif %}</div>
+        <div class="msg ai">{% if is_dev %}С возвращением, Создатель {{ dev_nickname }} (Витя)! Лимиты сняты, готов к работе!{% else %}Привет! Я Zymorix AI. Нажми на микрофон, чтобы поговорить голосом, или напиши сообщение. (Лимит: 10 сообщений и 3 картинки в день).{% endif %}</div>
       </div>
     </div>
   </div>
@@ -308,10 +325,12 @@ HTML_PAGE = '''<!DOCTYPE html>
   </div>
 </div>
 
+<script id="app-config" type="application/json">{{ app_config | tojson }}</script>
 <script>
-  const CURRENT_VERSION = {{ app_version | tojson }};
-  const IS_DEV = {{ 'true' if is_dev else 'false' }};
-  const USER_NAME = {{ (user.email.split('@')[0] if user else 'Вы') | tojson }};
+  const CFG = JSON.parse(document.getElementById('app-config').textContent);
+  const CURRENT_VERSION = CFG.app_version;
+  const IS_DEV = CFG.is_dev;
+  const USER_NAME = CFG.user_name;
   const USER_INITIAL = IS_DEV ? '👑' : (USER_NAME[0] || 'В').toUpperCase();
   let voiceEnabled = true;
   let recognizing = false;
@@ -335,6 +354,8 @@ HTML_PAGE = '''<!DOCTYPE html>
   function switchTab(mode) {
     const fLogin = document.getElementById('formLogin');
     const fReg = document.getElementById('formReg');
+    const cErr = document.getElementById('clientAuthErr');
+    if (cErr) cErr.style.display = 'none';
     if (!fLogin || !fReg) return;
     const isLogin = (mode === 'login');
     fLogin.style.display = isLogin ? 'flex' : 'none';
@@ -342,9 +363,21 @@ HTML_PAGE = '''<!DOCTYPE html>
     document.getElementById('tabLogin').classList.toggle('active', isLogin);
     document.getElementById('tabReg').classList.toggle('active', !isLogin);
   }
-  {% if open_modal %}
-    window.addEventListener('DOMContentLoaded', () => openAuth('{{ open_modal }}'));
-  {% endif %}
+  function checkRegForm() {
+    const p1 = document.getElementById('regPass1').value;
+    const p2 = document.getElementById('regPass2').value;
+    const cErr = document.getElementById('clientAuthErr');
+    if (p1 !== p2) {
+      cErr.textContent = 'Пароли не совпадают!';
+      cErr.style.display = 'block';
+      return false;
+    }
+    cErr.style.display = 'none';
+    return true;
+  }
+  if (CFG.open_modal) {
+    window.addEventListener('DOMContentLoaded', () => openAuth(CFG.open_modal));
+  }
 
   function toggleVoice() {
     voiceEnabled = !voiceEnabled;
@@ -472,14 +505,21 @@ HTML_PAGE = '''<!DOCTYPE html>
 
 def render_home(auth_error=None, pending_email=None, open_modal=None):
     user = get_current_user()
+    dev = is_developer(user)
+    app_config = {
+        "app_version": APP_VERSION,
+        "is_dev": dev,
+        "user_name": DEV_NICKNAME if dev else (user["email"].split("@")[0] if user and user.get("email") else "Вы"),
+        "open_modal": open_modal
+    }
     return render_template_string(
         HTML_PAGE,
         user=user,
-        is_dev=is_developer(user),
-        app_version=APP_VERSION,
+        is_dev=dev,
+        dev_nickname=DEV_NICKNAME,
+        app_config=app_config,
         auth_error=auth_error,
-        pending_email=pending_email,
-        open_modal=open_modal
+        pending_email=pending_email
     )
 
 @app.route("/")
@@ -514,18 +554,6 @@ def register():
     code = str(random.randint(100000, 999999))
     ok, err = send_verification_email(email, code)
     if not ok:
-        if email == DEV_EMAIL.lower():
-            users[email] = {
-                "email": email,
-                "password": generate_password_hash(password),
-                "auto_login": True,
-                "last_ip": get_client_ip(),
-                "last_device": get_device_info()
-            }
-            save_users(users)
-            session.permanent = True
-            session[SESSION_KEY] = email
-            return redirect("/")
         return render_home(auth_error=err, open_modal="register")
 
     session["pending_reg"] = {
@@ -636,7 +664,7 @@ def ask():
 
     ip = get_client_ip()
     user = get_current_user()
-    user_label = user["email"] if user else ip
+    user_label = f"{DEV_NICKNAME} ({user['email']})" if is_developer(user) else (user["email"] if user else ip)
 
     if is_unsafe(user_msg):
         return jsonify({"reply": "Извини, этот запрос нарушает правила безопасности."})
@@ -646,6 +674,11 @@ def ask():
         reply = f"Ответ: {math_res}"
         save_log(user_label, user_msg, reply)
         return jsonify({"reply": reply})
+
+    creator_reply = check_creator_question(user_msg)
+    if creator_reply:
+        save_log(user_label, user_msg, creator_reply)
+        return jsonify({"reply": creator_reply})
 
     if not check_limit(ip, "msg", user):
         return jsonify({"reply": "Дневной лимит сообщений (10/день) исчерпан. Возвращайся завтра!"})
