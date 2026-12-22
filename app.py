@@ -18,7 +18,7 @@ app.secret_key = os.environ.get("SECRET_KEY", "zymorix_super_secret_key_2026")
 app.permanent_session_lifetime = timedelta(days=30)
 http = requests.Session()
 
-APP_VERSION = "3.6"
+APP_VERSION = "3.7"
 SESSION_KEY = f"zy_user_{APP_VERSION}"
 
 DEV_EMAIL = "ccc538308@gmail.com"
@@ -290,12 +290,12 @@ HTML_PAGE = '''<!DOCTYPE html>
       <a href="/cancel_reg" class="icon-btn" style="justify-content: center;">Указать другую почту</a>
     {% else %}
       <form id="formLogin" method="POST" action="/login" style="display: flex; flex-direction: column; gap: 10px;">
-        <input type="email" name="email" placeholder="Ваша почта" required>
+        <input type="text" name="email" placeholder="Ваша почта" required>
         <input type="password" name="password" placeholder="Пароль" required>
         <button type="submit" class="send-btn" style="width: 100%; border-radius: 12px; font-size: 15px;">Войти</button>
       </form>
       <form id="formReg" method="POST" action="/register" onsubmit="return checkRegForm()" style="display: none; flex-direction: column; gap: 10px;">
-        <input type="email" name="email" placeholder="Ваша почта" required>
+        <input type="text" name="email" placeholder="Ваша почта" required>
         <input type="password" id="regPass1" name="password" placeholder="Придумайте пароль (от 4 символов)" minlength="4" required>
         <input type="password" id="regPass2" name="confirm_password" placeholder="Подтвердите пароль" minlength="4" required>
         <button type="submit" class="send-btn" style="width: 100%; border-radius: 12px; font-size: 15px;">Получить код на почту</button>
@@ -551,8 +551,10 @@ def logo():
         return send_file(LOGO_FILE, mimetype="image/png")
     return "", 404
 
-@app.route("/register", methods=["POST"])
+@app.route("/register", methods=["GET", "POST"])
 def register():
+    if request.method == "GET":
+        return render_home(open_modal="register")
     email = (request.form.get("email") or "").strip().lower()
     password = request.form.get("password") or ""
     confirm = request.form.get("confirm_password") or ""
@@ -578,8 +580,10 @@ def register():
     }
     return render_home(pending_email=email, open_modal="register")
 
-@app.route("/verify_code", methods=["POST"])
+@app.route("/verify_code", methods=["GET", "POST"])
 def verify_code():
+    if request.method == "GET":
+        return redirect("/")
     pending = session.get("pending_reg")
     if not pending:
         return redirect("/")
@@ -606,8 +610,10 @@ def cancel_reg():
     session.pop("pending_reg", None)
     return redirect("/")
 
-@app.route("/login", methods=["POST"])
+@app.route("/login", methods=["GET", "POST"])
 def login():
+    if request.method == "GET":
+        return render_home(open_modal="login")
     email = (request.form.get("email") or "").strip().lower()
     password = request.form.get("password") or ""
     users = load_users()
