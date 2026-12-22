@@ -1,321 +1,384 @@
-<!DOCTYPE html>
-<html lang="ru">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Zymorix AI</title>
-<link rel="icon" href="/logo.png" type="image/png">
-<style>
-  :root {
-    --bg-main: #060811;
-    --bg-card: rgba(17, 22, 43, 0.78);
-    --border-subtle: rgba(124, 102, 255, 0.22);
-    --accent: #7c66ff;
-    --accent-grad: linear-gradient(135deg, #6366f1, #8b5cf6);
-    --text-main: #f8fafc;
-    --text-muted: #94a3b8;
-  }
-  * { box-sizing: border-box; }
-  body {
-    margin: 0;
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-    background: radial-gradient(circle at 50% 0%, #141938 0%, #060811 60%);
-    color: var(--text-main);
-    display: flex;
-    flex-direction: column;
-    height: 100vh;
-    overflow: hidden;
-  }
-  header {
-    background: rgba(10, 13, 28, 0.85);
-    backdrop-filter: blur(14px);
-    padding: 10px 20px;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    border-bottom: 1px solid var(--border-subtle);
-    gap: 12px;
-    z-index: 10;
-  }
-  .brand { display: flex; align-items: center; gap: 12px; }
-  .brand img {
-    width: 42px; height: 42px; border-radius: 50%; object-fit: cover;
-    border: 2px solid var(--accent); box-shadow: 0 0 14px rgba(124, 102, 255, 0.5);
-  }
-  .brand-title { font-weight: 800; font-size: 19px; display: flex; align-items: center; gap: 6px; }
-  .brand-title span { background: var(--accent-grad); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
-  .online-dot { width: 8px; height: 8px; background: #10b981; border-radius: 50%; box-shadow: 0 0 8px #10b981; }
-  .header-btns { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-  .icon-btn {
-    background: rgba(30, 35, 66, 0.8); color: #e2e8f0; border: 1px solid rgba(255, 255, 255, 0.08);
-    border-radius: 10px; padding: 7px 13px; font-size: 13px; font-weight: 500;
-    cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; gap: 6px;
-  }
-  .icon-btn.active { background: var(--accent-grad); color: white; border-color: transparent; }
-  .dev-badge { background: linear-gradient(135deg, #fbbf24, #d97706); color: #090d16; font-weight: 800; padding: 5px 11px; border-radius: 10px; font-size: 12px; }
-  .user-pill { background: rgba(21, 25, 51, 0.9); border: 1px solid var(--border-subtle); padding: 5px 11px; border-radius: 10px; font-size: 12px; color: #cbd5e1; }
-  #chat-wrapper { flex: 1; overflow-y: auto; padding: 20px 14px; display: flex; flex-direction: column; align-items: center; }
-  #chat { width: 100%; max-width: 840px; display: flex; flex-direction: column; gap: 18px; }
-  .msg-row { display: flex; align-items: flex-end; gap: 10px; width: 100%; }
-  .msg-row.user-row { flex-direction: row-reverse; }
-  .avatar {
-    width: 38px; height: 38px; border-radius: 50%; flex-shrink: 0;
-    display: flex; align-items: center; justify-content: center;
-    font-weight: 800; font-size: 15px; overflow: hidden; box-shadow: 0 4px 10px rgba(0, 0, 0, 0.35);
-  }
-  .ai-avatar { background: #131836; border: 1.5px solid var(--accent); color: #a5b4fc; }
-  .ai-avatar img { width: 100%; height: 100%; object-fit: cover; }
-  .user-avatar { background: linear-gradient(135deg, #3b82f6, #06b6d4); color: white; border: 1.5px solid rgba(255, 255, 255, 0.2); }
-  .dev-avatar { background: linear-gradient(135deg, #fbbf24, #ea580c); color: #090d16; border: 1.5px solid #fef08a; }
-  .msg-content { display: flex; flex-direction: column; max-width: 78%; }
-  .user-row .msg-content { align-items: flex-end; }
-  .sender-name { font-size: 11px; color: var(--text-muted); margin-bottom: 4px; padding: 0 4px; }
-  .msg { padding: 13px 17px; border-radius: 18px; line-height: 1.5; font-size: 15px; white-space: pre-wrap; word-wrap: break-word; }
-  .user { background: var(--accent-grad); color: #ffffff; border-bottom-right-radius: 4px; }
-  .ai { background: var(--bg-card); color: #f1f5f9; border-bottom-left-radius: 4px; border: 1px solid var(--border-subtle); }
-  .ai img { max-width: 100%; max-height: 360px; border-radius: 12px; margin-top: 10px; display: block; }
-  .dl-btn {
-    display: inline-flex; align-items: center; gap: 6px; margin-top: 10px; padding: 8px 14px;
-    background: rgba(124, 102, 255, 0.18); color: #c4b5fd; border: 1px solid rgba(124, 102, 255, 0.4);
-    border-radius: 10px; text-decoration: none; font-size: 13px; font-weight: 600;
-  }
-  .input-area { padding: 12px 14px 16px; display: flex; justify-content: center; background: linear-gradient(to top, #060811 70%, transparent); }
-  #input-box {
-    width: 100%; max-width: 840px; display: flex; align-items: center; padding: 6px 8px;
-    background: rgba(17, 22, 43, 0.92); border: 1px solid rgba(124, 102, 255, 0.35);
-    border-radius: 18px; gap: 8px; box-shadow: 0 8px 30px rgba(0, 0, 0, 0.5);
-  }
-  input { flex: 1; padding: 11px 10px; border: none; background: transparent; color: white; font-size: 15px; outline: none; min-width: 0; }
-  button.send-btn {
-    width: 42px; height: 42px; border-radius: 13px; border: none; background: var(--accent-grad);
-    color: white; font-weight: bold; font-size: 17px; cursor: pointer; display: flex; align-items: center; justify-content: center; flex-shrink: 0;
-  }
-  button.mic-btn {
-    width: 42px; height: 42px; border-radius: 13px; border: 1px solid rgba(255, 255, 255, 0.08);
-    background: rgba(30, 35, 66, 0.85); color: white; font-size: 17px; cursor: pointer; display: flex; align-items: center; justify-content: center; flex-shrink: 0;
-  }
-  button.mic-btn.recording { background: #ef4444; animation: pulse 1s infinite; }
-  @keyframes pulse { 0% { opacity: 1; } 50% { opacity: 0.5; } 100% { opacity: 1; } }
-  .modal-bg { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.82); justify-content: center; align-items: center; z-index: 100; padding: 15px; }
-  .modal-box { background: #11152c; border: 1px solid rgba(124, 102, 255, 0.35); border-radius: 20px; padding: 22px; width: 100%; max-width: 360px; display: flex; flex-direction: column; gap: 12px; }
-  .modal-box input { background: #070a17; border: 1px solid #262b4d; border-radius: 12px; padding: 12px; width: 100%; }
-  .tabs { display: flex; gap: 8px; }
-  .tab-btn { flex: 1; padding: 10px; border-radius: 12px; border: 1px solid #323966; background: #1e2342; color: #94a3b8; font-weight: bold; cursor: pointer; }
-  .tab-btn.active { background: var(--accent-grad); color: white; border-color: transparent; }
-  .err-box { background: rgba(239, 68, 68, 0.18); border: 1px solid #ef4444; color: #fca5a5; padding: 10px; border-radius: 12px; font-size: 13px; text-align: center; }
-  .info-box { background: rgba(16, 185, 129, 0.16); border: 1px solid #10b981; color: #6ee7b7; padding: 10px; border-radius: 12px; font-size: 13px; text-align: center; }
-  @media (max-width: 600px) {
-    header { padding: 8px 12px; }
-    .brand-title { font-size: 17px; }
-    .msg-content { max-width: 84%; }
-    .user-pill { display: none; }
-  }
-</style>
-</head>
-<body>
-<header>
-  <div class="brand">
-    <img src="/logo.png" alt="Z" onerror="this.style.display='none';">
-    <div class="brand-title">Zymorix <span>AI</span> <div class="online-dot"></div></div>
-  </div>
-  <div class="header-btns">
-    <button id="voiceToggle" class="icon-btn active" onclick="toggleVoice()">🔊 Голос</button>
-    <button class="icon-btn" onclick="clearMem()">🗑️ Очистить</button>
-    {% if user %}
-      {% if is_dev %}
-        <span class="dev-badge">👑 Разработчик</span>
-        <a href="/admin" class="icon-btn">📋 Логи</a>
-      {% endif %}
-      <span class="user-pill">{{ user.email }}</span>
-      <a href="/logout" class="icon-btn">Выйти</a>
-    {% else %}
-      <button class="icon-btn" onclick="openAuth('login')">🔐 Войти</button>
-    {% endif %}
-  </div>
-</header>
+from flask import Flask, request, jsonify, render_template, send_file, session, redirect
+from werkzeug.security import generate_password_hash, check_password_hash
+import smtplib
+from email.mime.text import MIMEText
+from email.mime.multipart import MIMEMultipart
+import random
+import requests
+import urllib.parse
+import base64
+import json
+import os
+import ast
+import operator
+from datetime import date, timedelta
 
-<div id="authModal" class="modal-bg" onclick="if(event.target===this) closeAuth()">
-  <div class="modal-box">
-    <div class="tabs">
-      <button type="button" id="tabLogin" class="tab-btn active" onclick="switchTab('login')">Вход</button>
-      <button type="button" id="tabReg" class="tab-btn" onclick="switchTab('register')">Регистрация</button>
-    </div>
-    {% if auth_error %}
-      <div class="err-box">{{ auth_error }}</div>
-    {% endif %}
-    {% if pending_email %}
-      <div class="info-box">Код отправлен на <b>{{ pending_email }}</b> (проверьте «Входящие» или «Спам»).</div>
-      <form method="POST" action="/verify_code" style="display: flex; flex-direction: column; gap: 10px;">
-        <input type="text" name="code" placeholder="6-значный код" maxlength="6" required style="text-align: center; font-size: 18px; letter-spacing: 4px;">
-        <button type="submit" class="send-btn" style="width: 100%; border-radius: 12px; font-size: 15px;">Подтвердить почту</button>
-      </form>
-      <a href="/cancel_reg" class="icon-btn" style="justify-content: center;">Указать другую почту</a>
-    {% else %}
-      <form id="formLogin" method="POST" action="/login" style="display: flex; flex-direction: column; gap: 10px;">
-        <input type="email" name="email" placeholder="Ваша почта" required>
-        <input type="password" name="password" placeholder="Пароль" required>
-        <button type="submit" class="send-btn" style="width: 100%; border-radius: 12px; font-size: 15px;">Войти</button>
-      </form>
-      <form id="formReg" method="POST" action="/register" style="display: none; flex-direction: column; gap: 10px;">
-        <input type="email" name="email" placeholder="Ваша почта" required>
-        <input type="password" name="password" placeholder="Придумайте пароль (от 4 символов)" required>
-        <input type="password" name="confirm_password" placeholder="Подтвердите пароль" required>
-        <button type="submit" class="send-btn" style="width: 100%; border-radius: 12px; font-size: 15px;">Получить код на почту</button>
-      </form>
-    {% endif %}
-    <button type="button" class="icon-btn" style="justify-content: center;" onclick="closeAuth()">Закрыть</button>
-  </div>
-</div>
+app = Flask(__name__)
+app.secret_key = os.environ.get("SECRET_KEY", "zymorix_super_secret_key_2026")
+app.permanent_session_lifetime = timedelta(days=30)
+http = requests.Session()
 
-<div id="chat-wrapper">
-  <div id="chat">
-    <div class="msg-row">
-      <div class="avatar ai-avatar"><img src="/logo.png" alt="Z" onerror="this.remove(); this.parentNode.textContent='Z';"></div>
-      <div class="msg-content">
-        <div class="sender-name">Zymorix AI</div>
-        <div class="msg ai">{% if is_dev %}С возвращением, Создатель! Я узнал твою почту разработчика ({{ user.email }}) и это устройство. Лимиты сняты, готов к работе!{% else %}Привет! Я Zymorix AI. Нажми на микрофон, чтобы поговорить голосом, или напиши сообщение. (Лимит: 10 сообщений и 3 картинки в день).{% endif %}</div>
-      </div>
-    </div>
-  </div>
-</div>
+APP_VERSION = "2.4"
+SESSION_KEY = f"zy_user_{APP_VERSION}"
 
-<div class="input-area">
-  <div id="input-box">
-    <button id="micBtn" class="mic-btn" onclick="startVoice()">🎤</button>
-    <input id="inp" type="text" placeholder="Спроси Zymorix AI или попроси нарисовать..." onkeypress="if(event.key==='Enter') send()">
-    <button class="send-btn" onclick="send()">➤</button>
-  </div>
-</div>
+DEV_EMAIL = "ccc538308@gmail.com"
+ADMIN_PASS = "creator2026"
+SMTP_EMAIL = "ccc538308@gmail.com"
+SMTP_APP_PASSWORD = "ВСТАВЬТЕ_СЮДА_16_БУКВ_ОТ_GOOGLE"
 
-<script>
-  const CURRENT_VERSION = {{ app_version | tojson }};
-  const IS_DEV = {{ 'true' if is_dev else 'false' }};
-  const USER_NAME = {{ (user.email.split('@')[0] if user else 'Вы') | tojson }};
-  const USER_INITIAL = IS_DEV ? '👑' : (USER_NAME[0] || 'В').toUpperCase();
-  let voiceEnabled = true;
-  let recognizing = false;
-  let history = JSON.parse(localStorage.getItem('zymorix_ai_chat') || '[]');
+API_KEY = "sk_Z2JHsmBT3nMb0Jkf7EajYqX4GlS0jSmN"
+MAX_MSG_PER_DAY = 10
+MAX_IMG_PER_DAY = 3
 
-  setInterval(async () => {
-    try {
-      const r = await fetch('/version', { cache: 'no-store' });
-      const d = await r.json();
-      if (d.version && d.version !== CURRENT_VERSION) location.reload();
-    } catch (e) {}
-  }, 30000);
+LOGS_FILE = "chat_logs.json"
+USERS_FILE = "users.json"
+LIMITS_FILE = "limits.json"
+LOGO_FILE = "logo.png"
 
-  function openAuth(mode) { document.getElementById('authModal').style.display = 'flex'; switchTab(mode || 'login'); }
-  function closeAuth() { document.getElementById('authModal').style.display = 'none'; }
-  function switchTab(mode) {
-    const fLogin = document.getElementById('formLogin');
-    const fReg = document.getElementById('formReg');
-    if (!fLogin || !fReg) return;
-    const isLogin = (mode === 'login');
-    fLogin.style.display = isLogin ? 'flex' : 'none';
-    fReg.style.display = isLogin ? 'none' : 'flex';
-    document.getElementById('tabLogin').classList.toggle('active', isLogin);
-    document.getElementById('tabReg').classList.toggle('active', !isLogin);
-  }
-  {% if open_modal %}
-    window.addEventListener('DOMContentLoaded', () => openAuth('{{ open_modal }}'));
-  {% endif %}
+STOP_WORDS = [
+    "секс", "порно", "эротик", "голая", "голый", "голые", "обнажен", "обнажён",
+    "сиськ", "сиск", "грудь", "соск", "письк", "писк", "член", "пенис", "вагин",
+    "попа", "задниц", "трах", "минет", "интим", "раздень", "без одежды", "18+",
+    "nsfw", "nude", "naked", "porn", "sex", "boobs", "tits", "penis", "vagina",
+    "dick", "pussy", "hentai", "erotic", "explicit", "topless", "underwear"
+]
 
-  function toggleVoice() {
-    voiceEnabled = !voiceEnabled;
-    const btn = document.getElementById('voiceToggle');
-    btn.textContent = voiceEnabled ? '🔊 Голос' : '🔇 Без звука';
-    btn.classList.toggle('active', voiceEnabled);
-    if (!voiceEnabled) window.speechSynthesis.cancel();
-  }
-  function speak(text) {
-    if (!voiceEnabled || !('speechSynthesis' in window)) return;
-    window.speechSynthesis.cancel();
-    const cleanText = text.replace(/```[\s\(\S\)]*?```/g, 'Я написал готовый код на экране.');
-    const utter = new SpeechSynthesisUtterance(cleanText);
-    utter.lang = 'ru-RU';
-    utter.rate = 1.05;
-    window.speechSynthesis.speak(utter);
-  }
-  function startVoice() {
-    if (recognizing) return;
-    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (!SpeechRecognition) { alert('Открой сайт в Google Chrome для голосового ввода.'); return; }
-    const recognition = new SpeechRecognition();
-    recognition.lang = 'ru-RU';
-    const micBtn = document.getElementById('micBtn');
-    recognition.onstart = () => { recognizing = true; micBtn.classList.add('recording'); document.getElementById('inp').placeholder = 'Слушаю тебя...'; };
-    recognition.onresult = (e) => { document.getElementById('inp').value = e.results[0][0].transcript; send(); };
-    recognition.onerror = () => { recognizing = false; micBtn.classList.remove('recording'); document.getElementById('inp').placeholder = 'Спроси Zymorix AI...'; };
-    recognition.onend = () => { recognizing = false; micBtn.classList.remove('recording'); document.getElementById('inp').placeholder = 'Спроси Zymorix AI...'; };
-    recognition.start();
-  }
-  function clearMem() {
-    history = [];
-    localStorage.removeItem('zymorix_ai_chat');
-    document.getElementById('chat').innerHTML = '';
-    addMsg('Чат очищен! Начинаем с чистого листа.', 'ai');
-  }
-  async function send() {
-    const inp = document.getElementById('inp');
-    const text = inp.value.trim();
-    if (!text) return;
-    addMsg(text, 'user');
-    inp.value = '';
-    const loadRow = addMsg('Думаю...', 'ai');
-    try {
-      const res = await fetch('/ask', {
-        method: 'POST',
-        headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({prompt: text, history: history.slice(-6)})
-      });
-      const data = await res.json();
-      if (data.version && data.version !== CURRENT_VERSION) { location.reload(); return; }
-      loadRow.remove();
-      if (data.img) {
-        addMsg('Готово! Вот твоя картинка:<br><img src="' + data.img + '"><a class="dl-btn" href="' + data.img + '" download="zymorix_ai.jpg">💾 Скачать картинку</a>', 'ai', true);
-        speak('Картинка готова!');
-      } else {
-        const reply = data.reply || 'Пустой ответ';
-        addMsg(reply, 'ai');
-        speak(reply);
-        history.push({role: 'user', content: text});
-        history.push({role: 'assistant', content: reply});
-        localStorage.setItem('zymorix_ai_chat', JSON.stringify(history.slice(-16)));
-      }
-    } catch (e) {
-      loadRow.remove();
-      addMsg('Ошибка связи, попробуй ещё раз!', 'ai');
+SAFE_OPS = {
+    ast.Add: operator.add,
+    ast.Sub: operator.sub,
+    ast.Mult: operator.mul,
+    ast.Div: operator.truediv,
+    ast.Pow: operator.pow,
+    ast.USub: operator.neg,
+}
+
+def fast_math_eval(expr):
+    cleaned = expr.replace("=", "").replace("?", "").replace("×", "*").replace("÷", "/").replace(":", "/").replace(",", ".").replace(" ", "")
+    if not cleaned or len(cleaned) > 60:
+        return None
+    if not all(c in "0123456789+-*/()." for c in cleaned) or not any(op in cleaned for op in "+-*/"):
+        return None
+
+    def _eval(node):
+        if isinstance(node, ast.Constant) and isinstance(node.value, (int, float)):
+            return node.value
+        if isinstance(node, ast.BinOp) and type(node.op) in SAFE_OPS:
+            return SAFE_OPS[type(node.op)](_eval(node.left), _eval(node.right))
+        if isinstance(node, ast.UnaryOp) and type(node.op) in SAFE_OPS:
+            return SAFE_OPS[type(node.op)](_eval(node.operand))
+        raise ValueError("Unsupported")
+
+    try:
+        res = _eval(ast.parse(cleaned, mode="eval").body)
+        if isinstance(res, float) and res.is_integer():
+            return int(res)
+        return round(res, 6) if isinstance(res, float) else res
+    except Exception:
+        return None
+
+def send_verification_email(to_email, code):
+    app_pass = SMTP_APP_PASSWORD.replace(" ", "").strip()
+    if not app_pass or "ВСТАВЬТЕ" in app_pass:
+        return False, "Не настроен SMTP_APP_PASSWORD в коде сервера!"
+
+    msg = MIMEMultipart("alternative")
+    msg["Subject"] = f"Код подтверждения Zymorix AI: {code}"
+    msg["From"] = f"Zymorix AI <{SMTP_EMAIL}>"
+    msg["To"] = to_email
+    html_body = f"<h2>Zymorix AI</h2><p>Ваш код подтверждения: <b style='font-size:24px;'>{code}</b></p>"
+    msg.attach(MIMEText(html_body, "html", "utf-8"))
+
+    smtp_host = "smtp." + "gmail.com"
+    try:
+        with smtplib.SMTP_SSL(smtp_host, 465, timeout=12) as server:
+            server.login(SMTP_EMAIL, app_pass)
+            server.sendmail(SMTP_EMAIL, to_email, msg.as_string())
+        return True, ""
+    except Exception as e:
+        return False, f"Ошибка отправки письма: {e}"
+
+def load_json(path, default):
+    if os.path.exists(path):
+        try:
+            with open(path, "r", encoding="utf-8") as f:
+                return json.load(f)
+        except Exception:
+            return default
+    return default
+
+def save_json(path, data):
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(data, f, ensure_ascii=False, indent=2)
+
+def load_users():
+    return load_json(USERS_FILE, {})
+
+def save_users(users):
+    save_json(USERS_FILE, users)
+
+def get_client_ip():
+    forwarded = request.headers.get("X-Forwarded-For", "")
+    return forwarded.split(",")[0].strip() if forwarded else (request.remote_addr or "unknown")
+
+def get_device_info():
+    return (request.headers.get("User-Agent") or "unknown")[:160]
+
+def get_current_user():
+    users = load_users()
+    email = session.get(SESSION_KEY)
+    if email and email in users:
+        return users[email]
+    dev_user = users.get(DEV_EMAIL.lower())
+    if dev_user and dev_user.get("auto_login"):
+        if dev_user.get("last_ip") == get_client_ip() and dev_user.get("last_device") == get_device_info():
+            session.permanent = True
+            session[SESSION_KEY] = dev_user["email"]
+            return dev_user
+    return None
+
+def is_unsafe(text):
+    t = text.lower()
+    return any(word in t for word in STOP_WORDS)
+
+def is_developer(user=None):
+    if user is None:
+        user = get_current_user()
+    return bool(user and user.get("email", "").lower() == DEV_EMAIL.lower())
+
+def check_limit(ip, kind="msg", user=None):
+    if is_developer(user):
+        return True
+    today = str(date.today())
+    limits = load_json(LIMITS_FILE, {})
+    keys = [f"ip:{ip}"]
+    if user and user.get("email"):
+        keys.append(f"user:{user['email']}")
+    max_allowed = MAX_MSG_PER_DAY if kind == "msg" else MAX_IMG_PER_DAY
+    for k in keys:
+        if k not in limits or limits[k].get("date") != today:
+            limits[k] = {"date": today, "msg": 0, "img": 0}
+        if limits[k].get(kind, 0) >= max_allowed:
+            return False
+    for k in keys:
+        limits[k][kind] = limits[k].get(kind, 0) + 1
+    save_json(LIMITS_FILE, limits)
+    return True
+
+def save_log(user_label, user_text, ai_reply):
+    logs = load_json(LOGS_FILE, [])
+    logs.append({"ip": user_label, "q": user_text, "a": ai_reply})
+    save_json(LOGS_FILE, logs[-200:])
+
+baza_znaniy = """
+Ты — Zymorix AI (Зиморикс ИИ), быстрый дружелюбный голосовой помощник и генератор картинок.
+Отвечай очень коротко, чётко и по делу на русском языке (без лишних смайликов).
+Правила:
+- СТРОГИЙ ЗАПРЕТ: Никогда не пиши и не рисуй ничего непристойного, эротического, порнографического, обнажённого или 18+.
+- Если просят скрипт для Roblox Studio, пиши ТОЛЬКО рабочий код на Luau без лишних объяснений и ставь Anchored = true.
+- ВАЖНО: Если просят нарисовать, сгенерировать картинку, фото, арт или пишут «фото: ...» (и запрос безопасный), ответь ТОЛЬКО одной строкой:
+DRAW: detailed description of the image in English, high quality, safe for work, family friendly
+"""
+
+URL_TEXT = "https://gen." + "pollinations.ai/v1/chat/completions"
+URL_IMG_BASE = "https://gen." + "pollinations.ai/image/"
+
+def narisovat(eng_prompt, ip, user=None):
+    if is_unsafe(eng_prompt):
+        return {"reply": "Я создаю только безопасные и приличные картинки.", "version": APP_VERSION}
+    if not check_limit(ip, "img", user):
+        return {"reply": f"Дневной лимит картинок ({MAX_IMG_PER_DAY} шт.) исчерпан.", "version": APP_VERSION}
+    safe_prompt = eng_prompt + ", safe for work, family friendly, modest clothing"
+    opisanie = urllib.parse.quote(safe_prompt)
+    try:
+        img_res = http.get(
+            url=URL_IMG_BASE + opisanie + "?model=flux&width=512&height=512&safe=true",
+            headers={"Authorization": f"Bearer {API_KEY}"},
+            timeout=25
+        )
+        if img_res.status_code == 200:
+            mime = img_res.headers.get("Content-Type", "image/jpeg")
+            if "image" not in mime:
+                mime = "image/jpeg"
+            b64 = base64.b64encode(img_res.content).decode('utf-8')
+            return {"img": f"data:{mime};base64,{b64}", "version": APP_VERSION}
+        return {"reply": f"Ошибка генерации фото ({img_res.status_code})", "version": APP_VERSION}
+    except Exception:
+        return {"reply": "Сервер рисования долго отвечает, попробуй ещё раз.", "version": APP_VERSION}
+
+@app.route('/version')
+def version():
+    return jsonify({"version": APP_VERSION})
+
+@app.route('/')
+def home():
+    user = get_current_user()
+    pending = session.get("pending_reg")
+    return render_template(
+        "index.html",
+        user=user,
+        is_dev=is_developer(user),
+        auth_error=None,
+        open_modal="register" if pending else None,
+        pending_email=pending["email"] if pending else None,
+        app_version=APP_VERSION
+    )
+
+@app.route('/register', methods=['POST'])
+def register():
+    email = request.form.get('email', '').strip().lower()
+    password = request.form.get('password', '')
+    confirm = request.form.get('confirm_password', '')
+    if not email or '@' not in email:
+        return render_template("index.html", user=None, is_dev=False, auth_error="Введите корректную почту!", open_modal="register", pending_email=None, app_version=APP_VERSION)
+    if len(password) < 4:
+        return render_template("index.html", user=None, is_dev=False, auth_error="Пароль не короче 4 символов!", open_modal="register", pending_email=None, app_version=APP_VERSION)
+    if password != confirm:
+        return render_template("index.html", user=None, is_dev=False, auth_error="Пароли не совпадают!", open_modal="register", pending_email=None, app_version=APP_VERSION)
+    users = load_users()
+    if email in users:
+        return render_template("index.html", user=None, is_dev=False, auth_error="Эта почта уже зарегистрирована!", open_modal="login", pending_email=None, app_version=APP_VERSION)
+    code = str(random.randint(100000, 999999))
+    ok, err_msg = send_verification_email(email, code)
+    if not ok:
+        return render_template("index.html", user=None, is_dev=False, auth_error=err_msg, open_modal="register", pending_email=None, app_version=APP_VERSION)
+    session["pending_reg"] = {"email": email, "password_hash": generate_password_hash(password), "code": code}
+    return render_template("index.html", user=None, is_dev=False, auth_error=None, open_modal="register", pending_email=email, app_version=APP_VERSION)
+
+@app.route('/verify_code', methods=['POST'])
+def verify_code():
+    pending = session.get("pending_reg")
+    if not pending:
+        return redirect('/')
+    if request.form.get('code', '').strip() != pending["code"]:
+        return render_template("index.html", user=None, is_dev=False, auth_error="Неверный код подтверждения!", open_modal="register", pending_email=pending["email"], app_version=APP_VERSION)
+    email = pending["email"]
+    users = load_users()
+    is_dev_acc = (email == DEV_EMAIL.lower())
+    users[email] = {
+        "email": email,
+        "password_hash": pending["password_hash"],
+        "last_ip": get_client_ip() if is_dev_acc else "",
+        "last_device": get_device_info() if is_dev_acc else "",
+        "auto_login": is_dev_acc
     }
-  }
-  function addMsg(text, cls, isHtml=false) {
-    const row = document.createElement('div');
-    row.className = 'msg-row ' + (cls === 'user' ? 'user-row' : 'ai-row');
-    const avatar = document.createElement('div');
-    if (cls === 'user') {
-      avatar.className = 'avatar ' + (IS_DEV ? 'dev-avatar' : 'user-avatar');
-      avatar.textContent = USER_INITIAL;
-    } else {
-      avatar.className = 'avatar ai-avatar';
-      avatar.innerHTML = '<img src="/logo.png" alt="Z" onerror="this.remove(); this.parentNode.textContent=\'Z\';">';
-    }
-    const content = document.createElement('div');
-    content.className = 'msg-content';
-    const nameLabel = document.createElement('div');
-    nameLabel.className = 'sender-name';
-    nameLabel.textContent = cls === 'user' ? (IS_DEV ? '👑 Создатель' : USER_NAME) : 'Zymorix AI';
-    const bubble = document.createElement('div');
-    bubble.className = 'msg ' + cls;
-    if (isHtml) bubble.innerHTML = text;
-    else bubble.textContent = text;
-    content.appendChild(nameLabel);
-    content.appendChild(bubble);
-    row.appendChild(avatar);
-    row.appendChild(content);
-    const chat = document.getElementById('chat');
-    chat.appendChild(row);
-    document.getElementById('chat-wrapper').scrollTop = document.getElementById('chat-wrapper').scrollHeight;
-    return row;
-  }
-</script>
-</body>
-</html>
+    save_users(users)
+    session.pop("pending_reg", None)
+    session.permanent = is_dev_acc
+    session[SESSION_KEY] = email
+    return redirect('/')
+
+@app.route('/cancel_reg')
+def cancel_reg():
+    session.pop("pending_reg", None)
+    return redirect('/')
+
+@app.route('/login', methods=['POST'])
+def login():
+    email = request.form.get('email', '').strip().lower()
+    password = request.form.get('password', '')
+    users = load_users()
+    if email not in users:
+        return render_template("index.html", user=None, is_dev=False, auth_error="Аккаунт не найден! Зарегистрируйтесь.", open_modal="register", pending_email=None, app_version=APP_VERSION)
+    if not check_password_hash(users[email]["password_hash"], password):
+        return render_template("index.html", user=None, is_dev=False, auth_error="Неверный пароль!", open_modal="login", pending_email=None, app_version=APP_VERSION)
+    is_dev_acc = (email == DEV_EMAIL.lower())
+    if is_dev_acc:
+        users[email]["last_ip"] = get_client_ip()
+        users[email]["last_device"] = get_device_info()
+        users[email]["auto_login"] = True
+        save_users(users)
+    session.permanent = is_dev_acc
+    session[SESSION_KEY] = email
+    return redirect('/')
+
+@app.route('/logout')
+def logout():
+    email = session.pop(SESSION_KEY, None)
+    if email and email == DEV_EMAIL.lower():
+        users = load_users()
+        if email in users:
+            users[email]["auto_login"] = False
+            save_users(users)
+    return redirect('/')
+
+@app.route('/logo.png')
+def logo():
+    base_dir = os.path.dirname(os.path.abspath(__file__))
+    path = os.path.join(base_dir, LOGO_FILE)
+    return send_file(path, mimetype='image/png') if os.path.exists(path) else ("", 404)
+
+@app.route('/admin')
+def admin():
+    user = get_current_user()
+    if request.args.get("pass") != ADMIN_PASS and not is_developer(user):
+        return "Доступ запрещён", 403
+    logs = load_json(LOGS_FILE, [])
+    users = load_users()
+    html = f"<h2>Версия: {APP_VERSION} | Аккаунтов: {len(users)}</h2><hr>"
+    for item in reversed(logs):
+        html += f"<p><b>Пользователь:</b> {item.get('ip')}<br><b>Вопрос:</b> {item.get('q')}<br><b>Ответ ИИ:</b> {item.get('a')}</p><hr>"
+    return html
+
+@app.route('/ask', methods=['POST'])
+def ask():
+    ip = get_client_ip()
+    user = get_current_user()
+    user_label = f"{user['email']} ({ip})" if user else ip
+    data = request.get_json(silent=True) or {}
+    vopros = str(data.get('prompt', '') or '').strip()
+    user_history = data.get('history', [])
+
+    if not vopros:
+        return jsonify({"reply": "Пустое сообщение.", "version": APP_VERSION})
+    if is_unsafe(vopros):
+        save_log(user_label, vopros, "[БЛОК ФИЛЬТРОМ]")
+        return jsonify({"reply": "Я отвечаю и рисую только безопасный контент.", "version": APP_VERSION})
+    if not check_limit(ip, "msg", user):
+        return jsonify({"reply": f"Дневной лимит ({MAX_MSG_PER_DAY} сообщений) исчерпан.", "version": APP_VERSION})
+
+    math_ans = fast_math_eval(vopros)
+    if math_ans is not None:
+        reply_math = f"Будет {math_ans}."
+        save_log(user_label, vopros, reply_math)
+        return jsonify({"reply": reply_math, "version": APP_VERSION})
+
+    if vopros.lower().startswith("фото:"):
+        vopros = "Нарисуй: " + vopros[5:].strip()
+
+    system_prompt = baza_znaniy
+    if is_developer(user):
+        system_prompt += f"\nВАЖНАЯ ИНФОРМАЦИЯ: Сейчас с тобой общается твой создатель и главный разработчик сайта Zymorix AI (почта: {DEV_EMAIL}). Относись к нему как к своему автору."
+
+    messages = [{"role": "system", "content": system_prompt}]
+    if isinstance(user_history, list):
+        for m in user_history[-6:]:
+            if isinstance(m, dict) and m.get("role") in ("user", "assistant"):
+                messages.append({"role": m["role"], "content": str(m.get("content", ""))[:800]})
+    messages.append({"role": "user", "content": vopros})
+
+    for fast_model in ["openai-fast", "mistral"]:
+        try:
+            otvet = http.post(
+                url=URL_TEXT,
+                headers={"Authorization": f"Bearer {API_KEY}", "Content-Type": "application/json"},
+                json={"model": fast_model, "messages": messages},
+                timeout=7
+            )
+            if otvet.status_code == 200:
+                slova_ii = otvet.json()["choices"][0]["message"]["content"].strip()
+                if slova_ii.startswith("DRAW:"):
+                    result = narisovat(slova_ii[5:].strip(), ip, user)
+                    save_log(user_label, vopros, result.get("reply", "[Картинка]"))
+                    return jsonify(result)
+                if is_unsafe(slova_ii):
+                    return jsonify({"reply": "Я не могу отвечать на непристойные темы.", "version": APP_VERSION})
+                save_log(user_label, vopros, slova_ii)
+                return jsonify({"reply": slova_ii, "version": APP_VERSION})
+        except Exception:
+            continue
+
+    return jsonify({"reply": "ИИ сейчас перегружен, попробуй ещё раз.", "version": APP_VERSION})
+
+if __name__ == '__main__':
+    port = int(os.environ.get("PORT", 5000))
+    app.run(host="0.0.0.0", port=port, debug=False)
