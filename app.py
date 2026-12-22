@@ -18,7 +18,7 @@ app.secret_key = os.environ.get("SECRET_KEY", "zymorix_super_secret_key_2026")
 app.permanent_session_lifetime = timedelta(days=30)
 http = requests.Session()
 
-APP_VERSION = "2.5"
+APP_VERSION = "2.6"
 SESSION_KEY = f"zy_user_{APP_VERSION}"
 
 DEV_EMAIL = "ccc538308@gmail.com"
