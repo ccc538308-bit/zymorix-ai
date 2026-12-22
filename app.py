@@ -1,8 +1,5 @@
 from flask import Flask, request, jsonify, render_template_string, send_file, session, redirect
 from werkzeug.security import generate_password_hash, check_password_hash
-import smtplib
-from email.mime.text import MIMEText
-from email.mime.multipart import MIMEMultipart
 import random
 import requests
 import urllib.parse
@@ -18,14 +15,12 @@ app.secret_key = os.environ.get("SECRET_KEY", "zymorix_super_secret_key_2026")
 app.permanent_session_lifetime = timedelta(days=30)
 http = requests.Session()
 
-APP_VERSION = "3.8"
+APP_VERSION = "3.9"
 SESSION_KEY = f"zy_user_{APP_VERSION}"
 
 DEV_EMAIL = "ccc538308@gmail.com"
 DEV_NICKNAME = "Zymorix Dev"
 ADMIN_PASS = "creator2026"
-SMTP_EMAIL = "ccc538308@gmail.com"
-SMTP_APP_PASSWORD = os.environ.get("SMTP_APP_PASSWORD", "dhrz yhvq gwch nehx")
 
 API_KEY = os.environ.get("POLLINATIONS_API_KEY", "sk_Z2JHsmBT3nMb0Jkf7EajYqX4GlS0jSmN")
 MAX_MSG_PER_DAY = 10
@@ -71,25 +66,6 @@ def fast_math_eval(expr):
         return round(res, 6) if isinstance(res, float) else res
     except Exception:
         return None
-
-def send_verification_email(to_email, code):
-    app_pass = SMTP_APP_PASSWORD.replace(" ", "").strip()
-    if not app_pass or "ВСТАВЬТЕ" in app_pass:
-        return False, "Не настроен SMTP_APP_PASSWORD в коде или на Render!"
-    msg = MIMEMultipart("alternative")
-    msg["Subject"] = f"Код подтверждения Zymorix AI: {code}"
-    msg["From"] = f"Zymorix AI <{SMTP_EMAIL}>"
-    msg["To"] = to_email
-    html_body = f"<h2>Zymorix AI</h2><p>Ваш код подтверждения: <b style='font-size:24px;'>{code}</b></p>"
-    msg.attach(MIMEText(html_body, "html", "utf-8"))
-    smtp_host = "smtp." + "gmail.com"
-    try:
-        with smtplib.SMTP_SSL(smtp_host, 465, timeout=12) as server:
-            server.login(SMTP_EMAIL, app_pass)
-            server.sendmail(SMTP_EMAIL, to_email, msg.as_string())
-        return True, ""
-    except Exception as e:
-        return False, f"Ошибка отправки письма: {e}"
 
 def load_json(path, default):
     if os.path.exists(path):
@@ -281,26 +257,17 @@ HTML_PAGE = '''<!DOCTYPE html>
     </div>
     {% if auth_error %}<div class="err-box">{{ auth_error }}</div>{% endif %}
     <div id="clientAuthErr" class="err-box" style="display:none;"></div>
-    {% if pending_email %}
-      <div class="info-box">Код отправлен на <b>{{ pending_email }}</b> (проверьте «Входящие» или «Спам»).</div>
-      <form method="POST" action="/verify_code" style="display: flex; flex-direction: column; gap: 10px;">
-        <input type="text" name="code" placeholder="6-значный код" maxlength="6" required style="text-align: center; font-size: 18px; letter-spacing: 4px;">
-        <button type="submit" class="send-btn" style="width: 100%; border-radius: 12px; font-size: 15px;">Подтвердить почту</button>
-      </form>
-      <a href="/cancel_reg" class="icon-btn" style="justify-content: center;">Указать другую почту</a>
-    {% else %}
-      <form id="formLogin" method="POST" action="/login" style="display: flex; flex-direction: column; gap: 10px;">
-        <input type="text" name="email" placeholder="Ваша почта" required>
-        <input type="password" name="password" placeholder="Пароль" required>
-        <button type="submit" class="send-btn" style="width: 100%; border-radius: 12px; font-size: 15px;">Войти</button>
-      </form>
-      <form id="formReg" method="POST" action="/register" onsubmit="return checkRegForm()" style="display: none; flex-direction: column; gap: 10px;">
-        <input type="text" name="email" placeholder="Ваша почта" required>
-        <input type="password" id="regPass1" name="password" placeholder="Придумайте пароль (от 4 символов)" minlength="4" required>
-        <input type="password" id="regPass2" name="confirm_password" placeholder="Подтвердите пароль" minlength="4" required>
-        <button type="submit" class="send-btn" style="width: 100%; border-radius: 12px; font-size: 15px;">Получить код на почту</button>
-      </form>
-    {% endif %}
+    <form id="formLogin" method="POST" action="/login" style="display: flex; flex-direction: column; gap: 10px;">
+      <input type="text" name="email" placeholder="Ваша почта" required>
+      <input type="password" name="password" placeholder="Пароль" required>
+      <button type="submit" class="send-btn" style="width: 100%; border-radius: 12px; font-size: 15px;">Войти</button>
+    </form>
+    <form id="formReg" method="POST" action="/register" onsubmit="return checkRegForm()" style="display: none; flex-direction: column; gap: 10px;">
+      <input type="text" name="email" placeholder="Ваша почта" required>
+      <input type="password" id="regPass1" name="password" placeholder="Придумайте пароль (от 4 символов)" minlength="4" required>
+      <input type="password" id="regPass2" name="confirm_password" placeholder="Подтвердите пароль" minlength="4" required>
+      <button type="submit" class="send-btn" style="width: 100%; border-radius: 12px; font-size: 15px;">Создать аккаунт</button>
+    </form>
     <button type="button" class="icon-btn" style="justify-content: center;" onclick="closeAuth()">Закрыть</button>
   </div>
 </div>
@@ -518,7 +485,7 @@ HTML_PAGE = '''<!DOCTYPE html>
 </body>
 </html>'''
 
-def render_home(auth_error=None, pending_email=None, open_modal=None):
+def render_home(auth_error=None, open_modal=None):
     user = get_current_user()
     dev = is_developer(user)
     app_config = {
@@ -533,8 +500,7 @@ def render_home(auth_error=None, pending_email=None, open_modal=None):
         is_dev=dev,
         dev_nickname=DEV_NICKNAME,
         app_config=app_config,
-        auth_error=auth_error,
-        pending_email=pending_email
+        auth_error=auth_error
     )
 
 @app.route("/")
@@ -568,46 +534,16 @@ def register():
     if email in users:
         return render_home(auth_error="Эта почта уже зарегистрирована.", open_modal="login")
 
-    code = str(random.randint(100000, 999999))
-    ok, err = send_verification_email(email, code)
-    if not ok:
-        return render_home(auth_error=err, open_modal="register")
-
-    session["pending_reg"] = {
-        "email": email,
-        "password": generate_password_hash(password),
-        "code": code
-    }
-    return render_home(pending_email=email, open_modal="register")
-
-@app.route("/verify_code", methods=["GET", "POST"])
-def verify_code():
-    if request.method == "GET":
-        return redirect("/")
-    pending = session.get("pending_reg")
-    if not pending:
-        return redirect("/")
-    code = (request.form.get("code") or "").strip()
-    if code != pending["code"]:
-        return render_home(auth_error="Неверный код!", pending_email=pending["email"], open_modal="register")
-    users = load_users()
-    email = pending["email"]
     users[email] = {
         "email": email,
-        "password": pending["password"],
+        "password": generate_password_hash(password),
         "auto_login": (email == DEV_EMAIL.lower()),
         "last_ip": get_client_ip(),
         "last_device": get_device_info()
     }
     save_users(users)
-    session.pop("pending_reg", None)
     session.permanent = True
     session[SESSION_KEY] = email
-    return redirect("/")
-
-@app.route("/cancel_reg")
-def cancel_reg():
-    session.pop("pending_reg", None)
     return redirect("/")
 
 @app.route("/login", methods=["GET", "POST"])
@@ -641,3 +577,120 @@ def generate_pollinations_text(messages):
 
     try:
         r = http.post(
+            URL_TEXT,
+            headers=headers,
+            json={"model": "openai/gpt-5.4-nano", "messages": messages, "temperature": 0.7, "max_tokens": 350},
+            timeout=10
+        )
+        if r.status_code == 200:
+            text = r.json().get("choices", [{}])[0].get("message", {}).get("content", "").strip()
+            if text:
+                return text
+    except Exception:
+        pass
+
+    r = http.post(
+        "https://text.pollinations.ai/openai",
+        json={"model": "openai-fast", "messages": messages, "temperature": 0.7},
+        timeout=12
+    )
+    r.raise_for_status()
+    return r.json()["choices"][0]["message"]["content"].strip()
+
+def generate_pollinations_image(prompt):
+    encoded = urllib.parse.quote(prompt)
+    seed = random.randint(1, 999999)
+    fallback_url = f"https://image.pollinations.ai/prompt/{encoded}?model=flux&width=768&height=768&seed={seed}&nologo=true"
+    r = http.get(fallback_url, timeout=35)
+    if r.status_code != 200 and API_KEY and API_KEY.startswith("sk_"):
+        headers = {"Authorization": f"Bearer {API_KEY}"}
+        url = f"{URL_IMG_BASE}{encoded}?model=flux&width=768&height=768&seed={seed}&nologo=true"
+        r = http.get(url, headers=headers, timeout=35)
+    r.raise_for_status()
+    b64 = base64.b64encode(r.content).decode("utf-8")
+    return f"data:image/jpeg;base64,{b64}"
+
+@app.route("/ask", methods=["POST"])
+def ask():
+    data = request.get_json(silent=True) or {}
+    user_msg = (data.get("message") or "").strip()
+    hist = data.get("history") or []
+    if not user_msg:
+        return jsonify({"reply": "Напиши сообщение."})
+
+    ip = get_client_ip()
+    user = get_current_user()
+    user_label = f"{DEV_NICKNAME} ({user['email']})" if is_developer(user) else (user["email"] if user else ip)
+
+    if is_unsafe(user_msg):
+        return jsonify({"reply": "Извини, этот запрос нарушает правила безопасности."})
+
+    math_res = fast_math_eval(user_msg)
+    if math_res is not None:
+        reply = f"Ответ: {math_res}"
+        save_log(user_label, user_msg, reply)
+        return jsonify({"reply": reply})
+
+    creator_reply = check_creator_question(user_msg)
+    if creator_reply:
+        save_log(user_label, user_msg, creator_reply)
+        return jsonify({"reply": creator_reply})
+
+    if not check_limit(ip, "msg", user):
+        return jsonify({"reply": "Дневной лимит сообщений (10/день) исчерпан. Возвращайся завтра!"})
+
+    messages = [{"role": "system", "content": baza_znaniy}]
+    for m in hist[-4:]:
+        if m.get("role") in ("user", "assistant") and m.get("content"):
+            messages.append({"role": m["role"], "content": str(m["content"])[:500]})
+    if not messages or messages[-1].get("content") != user_msg:
+        messages.append({"role": "user", "content": user_msg})
+
+    try:
+        reply = generate_pollinations_text(messages)
+        if reply.upper().startswith("DRAW:"):
+            if not check_limit(ip, "img", user):
+                return jsonify({"reply": "Дневной лимит картинок (3/день) исчерпан."})
+            img_prompt = reply.split(":", 1)[1].strip()
+            if is_unsafe(img_prompt):
+                return jsonify({"reply": "Не могу нарисовать это по правилам безопасности."})
+            img_data = generate_pollinations_image(img_prompt)
+            save_log(user_label, user_msg, f"[IMAGE] {img_prompt}")
+            return jsonify({"reply": "Вот что получилось:", "image": img_data})
+
+        save_log(user_label, user_msg, reply)
+        return jsonify({"reply": reply})
+    except Exception as e:
+        return jsonify({"reply": f"Ошибка нейросети: {e}"})
+
+@app.route("/admin", methods=["GET", "POST"])
+def admin():
+    user = get_current_user()
+    authed = is_developer(user) or session.get("admin_authed")
+    if request.method == "POST":
+        if request.form.get("password") == ADMIN_PASS:
+            session["admin_authed"] = True
+            authed = True
+    if not authed:
+        return '''
+        <body style="background:#060811;color:#fff;font-family:sans-serif;display:flex;justify-content:center;align-items:center;height:100vh;">
+          <form method="POST" style="background:#11152c;padding:24px;border-radius:16px;display:flex;flex-direction:column;gap:12px;">
+            <h3>Вход в панель логов</h3>
+            <input type="password" name="password" placeholder="Пароль админа" style="padding:10px;border-radius:8px;border:none;">
+            <button type="submit" style="padding:10px;border-radius:8px;background:#7c66ff;color:#fff;border:none;font-weight:bold;">Войти</button>
+          </form>
+        </body>'''
+    logs = list(reversed(load_json(LOGS_FILE, [])))
+    rows = "".join(
+        f"<div style='background:#11152c;padding:12px;border-radius:12px;margin-bottom:10px;border:1px solid #262b4d;'>"
+        f"<div style='font-size:12px;color:#94a3b8;'>{l.get('ip')}</div>"
+        f"<div style='color:#a5b4fc;margin:4px 0;'><b>Вопрос:</b> {l.get('q')}</div>"
+        f"<div style='color:#f8fafc;'><b>Ответ:</b> {l.get('a')}</div></div>"
+        for l in logs
+    )
+    return f"<body style='background:#060811;color:#fff;font-family:sans-serif;padding:20px;'><h2>Логи Zymorix AI ({len(logs)})</h2><a href='/' style='color:#a5b4fc;'>← Назад в чат</a><hr style='border-color:#1e2342;margin:16px 0;'>{rows}</body>"
+
+if __name__ == "__main__":
+    port = int(os.environ.get("PORT", 10000))
+    app.run(host="0.0.0.0", port=port)
+
