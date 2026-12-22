@@ -422,6 +422,3 @@ if __name__ == '__main__':
     threading.Thread(target=start_tunnel, daemon=True).start()
     print("ZYMORIX AI ЗАПУЩЕН! Порт: 5001")
     app.run(port=5001, debug=False)
-flask
-requests
-gunicorn
