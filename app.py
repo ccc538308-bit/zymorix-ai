@@ -18,7 +18,7 @@ app.secret_key = os.environ.get("SECRET_KEY", "zymorix_super_secret_key_2026")
 app.permanent_session_lifetime = timedelta(days=30)
 http = requests.Session()
 
-APP_VERSION = "3.5"
+APP_VERSION = "3.6"
 SESSION_KEY = f"zy_user_{APP_VERSION}"
 
 DEV_EMAIL = "ccc538308@gmail.com"
@@ -234,14 +234,14 @@ HTML_PAGE = '''<!DOCTYPE html>
   .dl-btn { display: inline-flex; align-items: center; gap: 6px; margin-top: 10px; padding: 8px 14px; background: rgba(124, 102, 255, 0.18); color: #c4b5fd; border: 1px solid rgba(124, 102, 255, 0.4); border-radius: 10px; text-decoration: none; font-size: 13px; font-weight: 600; }
   .input-area { padding: 12px 14px 16px; display: flex; justify-content: center; background: linear-gradient(to top, #060811 70%, transparent); }
   #input-box { width: 100%; max-width: 840px; display: flex; align-items: center; padding: 6px 8px; background: rgba(17, 22, 43, 0.92); border: 1px solid rgba(124, 102, 255, 0.35); border-radius: 18px; gap: 8px; box-shadow: 0 8px 30px rgba(0, 0, 0, 0.5); }
-  input { flex: 1; padding: 11px 10px; border: none; background: transparent; color: white; font-size: 15px; outline: none; min-width: 0; }
+  #input-box input { flex: 1; padding: 11px 10px; border: none; background: transparent; color: white; font-size: 15px; outline: none; min-width: 0; }
   button.send-btn { width: 42px; height: 42px; border-radius: 13px; border: none; background: var(--accent-grad); color: white; font-weight: bold; font-size: 17px; cursor: pointer; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
   button.mic-btn { width: 42px; height: 42px; border-radius: 13px; border: 1px solid rgba(255, 255, 255, 0.08); background: rgba(30, 35, 66, 0.85); color: white; font-size: 17px; cursor: pointer; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
   button.mic-btn.recording { background: #ef4444; animation: pulse 1s infinite; }
   @keyframes pulse { 0% { opacity: 1; } 50% { opacity: 0.5; } 100% { opacity: 1; } }
   .modal-bg { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.82); justify-content: center; align-items: center; z-index: 100; padding: 15px; }
   .modal-box { background: #11152c; border: 1px solid rgba(124, 102, 255, 0.35); border-radius: 20px; padding: 22px; width: 100%; max-width: 360px; display: flex; flex-direction: column; gap: 12px; }
-  .modal-box input { background: #070a17; border: 1px solid #262b4d; border-radius: 12px; padding: 12px; width: 100%; }
+  .modal-box input { background: #070a17; border: 1px solid #262b4d; border-radius: 12px; padding: 12px; width: 100%; color: white; font-size: 15px; outline: none; }
   .tabs { display: flex; gap: 8px; }
   .tab-btn { flex: 1; padding: 10px; border-radius: 12px; border: 1px solid #323966; background: #1e2342; color: #94a3b8; font-weight: bold; cursor: pointer; }
   .tab-btn.active { background: var(--accent-grad); color: white; border-color: transparent; }
@@ -556,7 +556,7 @@ def register():
     email = (request.form.get("email") or "").strip().lower()
     password = request.form.get("password") or ""
     confirm = request.form.get("confirm_password") or ""
-    if not email or "@" not in email:
+    if not email or "@" not in email or "." not in email.split("@")[-1]:
         return render_home(auth_error="Введите корректную почту.", open_modal="register")
     if len(password) < 4:
         return render_home(auth_error="Пароль должен быть от 4 символов.", open_modal="register")
